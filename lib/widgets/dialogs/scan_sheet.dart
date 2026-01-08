@@ -83,23 +83,25 @@ class _ScanSheetState extends State<ScanSheet> {
 
                 onTap: () {
                   Navigator.push(
-                    context,
-                    CupertinoPageRoute(builder: (context) => QrScanner()),
-                  ).then((scannedValue) {
-                    if (scannedValue != null) {
-                      if (kDebugMode) {
-                        print("SCANNED VALUE : $scannedValue");
-                      }
+                     context,
+                     CupertinoPageRoute(builder: (context) => const QrScanner()),
+                      ).then((scannedValue) {
+
+                   if (scannedValue != null) {
                       if (context.mounted) {
-                        showModalBottomSheet(
+                          showModalBottomSheet(
                           context: context,
-                          builder: (context) =>
-                              PlaceInvoiceSheet(cardUid: scannedValue),
-                        );
-                      }
-                    }
-                  });
-                },
+                          isScrollControlled: true, 
+                         backgroundColor: Colors.white,
+                          shape: const RoundedRectangleBorder(
+                           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                          ),
+                         builder: (context) => PlaceInvoiceSheet(cardUid: scannedValue),
+                       );
+                       }
+                     }
+                   });
+                 },
                 title: "Place Invoice",
               ),
             ],

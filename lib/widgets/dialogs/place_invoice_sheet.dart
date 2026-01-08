@@ -31,16 +31,20 @@ class _PlaceInvoiceSheetState extends State<PlaceInvoiceSheet> {
   Widget build(BuildContext context) {
     return Consumer<InvoicesProvider>(
       builder: (context, invoicesConsumer, _) {
-        return BottomSheet(
-          showDragHandle: true,
-          onClosing: () {},
-
-          builder: (context) {
-            return Form(
-              key: formKey,
+        return Padding(
+          // هذا السطر هو السر في رفع الـ Sheet فوق لوحة المفاتيح
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView( // الحل النهائي لمشكلة الـ Overflow
+              physics: const BouncingScrollPhysics(),
               child: Column(
+                mainAxisSize: MainAxisSize.min, // ليأخذ حجم العناصر فقط
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const SizedBox(height: 8),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Text("Add Invoice", style: displaySmall),
@@ -50,110 +54,68 @@ class _PlaceInvoiceSheetState extends State<PlaceInvoiceSheet> {
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     keyboardType: TextInputType.number,
                     controller: amountController,
-                    validator: (v) {
-                      if (v!.isEmpty) {
-                        return "Amount is Required";
-                      }
-
-                      if (int.parse(v) <= 0) {
-                        return "Amount must be postive value";
-                      }
-                      return null;
-                    },
+                    validator: (v) => v!.isEmpty ? "Amount is Required" : null,
                   ),
                   TextFieldWidget(
                     label: "Description",
-
                     controller: descriptionController,
-                    validator: (v) {
-                      if (v!.isEmpty) {
-                        return "Description is Required";
-                      }
-
-                      return null;
-                    },
+                    validator: (v) => v!.isEmpty ? "Description is Required" : null,
                   ),
-
                   ImageInput(
                     imgUrl: imageUrl,
                     onTap: () async {
                       final pickedFile = await ImagePicker().pickImage(
                         source: ImageSource.gallery,
                       );
-                      if (pickedFile == null) {
-                        return;
-                      }
+                      if (pickedFile == null) return;
 
                       final uploadResponse = await invoicesConsumer.api.upload(
                         File(pickedFile.path),
                       );
 
                       if (uploadResponse.statusCode != 200) {
-                        if (!context.mounted) {
-                          return;
-                        }
-                        showCustomFlushBar(
-                          context,
-                          "Upload Failed",
-                          "Please try again.",
-                          false,
-                        );
-                        return;
+                        if (!context.mounted) return;
+                        showCustomFlushBar(context, "Upload Failed", "Please try again.", false);
                       } else {
                         setState(() {
-                          imageUrl = json.decode(
-                            uploadResponse.body,
-                          )["full_path"];
+                          imageUrl = json.decode(uploadResponse.body)["full_path"];
                         });
                       }
                     },
                   ),
-
+                  const SizedBox(height: 10),
                   MainButton(
-                    busy: invoicesConsumer.busy,
-                    onTap: () {
-                      if (formKey.currentState!.validate()
-                      //  &&
-                      //     imageUrl != null
-                      ) {
-                        invoicesConsumer
-                            .placeInvoice({
-                              "amount": amountController.text,
-                              "wallet_uuid": widget.cardUid,
-                              "image": imageUrl.toString(),
-                              "description": descriptionController.text,
-                            })
-                            .then((addResponse) {
-                              if (context.mounted) {
-                                showCustomFlushBar(
-                                  context,
-                                  addResponse.first ? "Success" : "Failed",
-                                  addResponse.last,
-                                  addResponse.first,
-                                );
-                              }
-                              if (addResponse.first) {
-                                Timer(Duration(seconds: 3), () {
-                                  Navigator.pop(context);
-                                  Navigator.pop(context);
-                                });
-                              }
+                    busy: invoicesConsumer.busy,onTap: () {
+                      if (formKey.currentState!.validate()) {
+                        invoicesConsumer.placeInvoice({
+                          "amount": amountController.text,
+                          "wallet_uuid": widget.cardUid,
+                          "image": imageUrl ?? "",
+                          "description": descriptionController.text,
+                        }).then((addResponse) {
+                          if (context.mounted) {
+                            showCustomFlushBar(
+                              context,
+                              addResponse.first ? "Success" : "Failed",
+                              addResponse.last,
+                              addResponse.first,
+                            );
+                          }
+                          if (addResponse.first) {
+                            Timer(const Duration(seconds: 2), () {
+                              Navigator.pop(context); // إغلاق الـ Sheet
                             });
-                      } else {
-                        showCustomFlushBar(
-                          context,
-                          "Missed Data",
-                          "Fill the form and add image",
-                          false,
-                        );
+                          }
+                        });
                       }
                     },
                     title: "Add",
                   ),
+                  const SizedBox(height: 30), // مسافة أمان سفلية
                 ],
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );
